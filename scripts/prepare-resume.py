@@ -1,7 +1,7 @@
 """Create a public copy of the supplied resume; leave the original untouched.
 
 Optional local tool: python -m pip install pymupdf
-Run: python scripts/prepare-resume.py ../In_Sovanreach_Resume.pdf
+Run: python scripts/prepare-resume.py In_Sovanreach_Resume.pdf
 """
 
 import re
