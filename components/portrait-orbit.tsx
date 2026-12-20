@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Pause, Play } from "lucide-react";
+import type { ReactNode } from "react";
+import { Hand } from "lucide-react";
 import { MonogramSphere } from "@/components/monogram-sphere";
+import { useOrbitToy } from "./use-orbit-toy";
 
 import styles from "./portrait-orbit.module.css";
 import { cn } from "@/lib/classnames";
@@ -56,12 +57,11 @@ function OrbitTrack({ front = false }: { front?: boolean }) {
 }
 
 export function PortraitOrbit({ children }: { children: ReactNode }) {
-  const [paused, setPaused] = useState(false);
+  const { ball, roll } = useOrbitToy();
   return (
     <div
       className={styles["portrait-orbit-shell"]}
       data-orbit-shell
-      data-orbit-paused={paused}
       data-ui="portrait-orbit-shell"
     >
       <div
@@ -71,9 +71,18 @@ export function PortraitOrbit({ children }: { children: ReactNode }) {
       >
         <OrbitTrack />
         <OrbitTrack front />
-        <span className={styles["portrait-orbit-plane"]} aria-hidden="true">
+        <span className={styles["portrait-orbit-plane"]}>
           <span className={styles["portrait-moon"]} data-ui="portrait-moon">
-            <MonogramSphere paused={paused} />
+            <button
+              ref={ball}
+              className={styles.ball}
+              type="button"
+              aria-label="Flick the orbiting monogram"
+              title="Drag to throw or tap to flick"
+            >
+              <MonogramSphere roll={roll} />
+              <Hand className={styles.hint} aria-hidden="true" />
+            </button>
           </span>
           <span
             className={styles["portrait-moon-trail"]}
@@ -89,14 +98,6 @@ export function PortraitOrbit({ children }: { children: ReactNode }) {
         </span>
         {children}
       </div>
-      <button
-        type="button"
-        className={styles["orbit-toggle"]}
-        aria-label={paused ? "Play orbit animation" : "Pause orbit animation"}
-        onClick={() => setPaused(!paused)}
-      >
-        {paused ? <Play size={13} /> : <Pause size={13} />}
-      </button>
     </div>
   );
 }

@@ -18,14 +18,10 @@ test("orbit SVG matches server and browser despite tiny trig differences", async
     }
   });
   await page.goto("/");
-  await page
-    .getByRole("button", {
-      name: "Pause orbit animation",
-    })
-    .click();
-  await expect(
-    page.locator('[data-ui~="portrait-orbit-shell"]'),
-  ).toHaveAttribute("data-orbit-paused", "true");
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
   // A client navigation mounts fresh SVG attributes, allowing comparison even
   // when production React leaves mismatched hydration attributes untouched.
   await page
@@ -60,7 +56,7 @@ test("orbit SVG matches server and browser despite tiny trig differences", async
   expect(attributes.client).toEqual(attributes.server);
   expect(hydrationErrors).toEqual([]);
 });
-test("portrait orbit moves and can be paused and resumed", async ({ page }) => {
+test("portrait orbit moves without a pause control", async ({ page }) => {
   await page.emulateMedia({
     reducedMotion: "no-preference",
   });
@@ -85,27 +81,9 @@ test("portrait orbit moves and can be paused and resumed", async ({ page }) => {
   expect(Math.hypot(second.x - first.x, second.y - first.y)).toBeGreaterThan(
     30,
   );
-  await page
-    .getByRole("button", {
-      name: "Pause orbit animation",
-    })
-    .click();
-  const pausedTime = await moon.evaluate(
-    (element) => element.getAnimations()[0].currentTime,
-  );
-  await expect
-    .poll(() =>
-      moon.evaluate((element) => element.getAnimations()[0].playState),
-    )
-    .toBe("paused");
-  expect(
-    await moon.evaluate((element) => element.getAnimations()[0].currentTime),
-  ).toBe(pausedTime);
-  await page
-    .getByRole("button", {
-      name: "Play orbit animation",
-    })
-    .click();
+  await expect(
+    page.getByRole("button", { name: /^(Pause|Play) orbit animation$/ }),
+  ).toHaveCount(0);
   await expect
     .poll(() =>
       moon.evaluate((element) => element.getAnimations()[0].playState),
@@ -120,16 +98,117 @@ test("portrait orbit stays still when reduced motion is requested", async ({
   });
   await page.goto("/");
   await expect(page.locator('[data-ui~="portrait-moon"]')).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Flick the orbiting monogram" }),
+  ).toBeDisabled();
   expect(
     await page
       .locator('[data-ui~="portrait-moon"]')
       .evaluate((element) => element.getAnimations().length),
   ).toBe(0);
-  await expect(
-    page.getByRole("button", {
-      name: "Pause orbit animation",
-    }),
-  ).toBeHidden();
+});
+test("throwing the monogram stretches the track and returns from the hero edge", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const ball = page.getByRole("button", {
+    name: "Flick the orbiting monogram",
+  });
+  const stage = page.locator("[data-orbit-stage]");
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  const track = () =>
+    stage
+      .locator('[data-ui~="portrait-orbit-track"] path')
+      .evaluateAll((paths) => paths.map((p) => p.getAttribute("d")));
+  const before = await track();
+  const rect = (await ball.boundingBox())!;
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  const edge = await page
+    .locator('[data-ui~="hero"]')
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  const session = await page.context().newCDPSession(page);
+  if (isMobile) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - 100, y: edge + 30 }],
+    });
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 100, edge + 30, { steps: 5 });
+  }
+  await expect(stage).toHaveAttribute("data-toy", "held");
+  await expect.poll(track).not.toEqual(before);
+  const held = (await ball.boundingBox())!;
+  expect(held.y + held.height).toBeCloseTo(edge, 0);
+  if (isMobile) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } else {
+    await page.mouse.up();
+  }
+  await expect(stage).toHaveAttribute("data-toy", "flying");
+  await expect
+    .poll(async () => (await ball.boundingBox())!.y)
+    .toBeLessThan(held.y - 15);
+  await expect.poll(track).toEqual(before);
+  await expect(stage).not.toHaveAttribute("data-toy", "flying", {
+    timeout: 8000,
+  });
+  await expect(ball).toHaveCSS("transform", "none");
+});
+
+test("keyboard flicks bounce across the hero and respect live motion changes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const ball = page.getByRole("button", {
+    name: "Flick the orbiting monogram",
+  });
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  await ball.press("Enter");
+  await expect(page.locator("[data-orbit-stage]")).toHaveAttribute(
+    "data-toy",
+    "flying",
+  );
+  await expect(ball).toHaveAttribute("data-played", "");
+  // A flick traverses the hero and reverses at a wall before capture begins.
+  const flight = await ball.evaluate(async (button) => {
+    const hero = button.closest("section")!.getBoundingClientRect();
+    const xs: number[] = [];
+    const start = performance.now();
+    while (performance.now() - start < 1400) {
+      const rect = button.getBoundingClientRect();
+      xs.push((rect.x + rect.width / 2 - hero.left) / hero.width);
+      await new Promise(requestAnimationFrame);
+    }
+    return xs;
+  });
+  expect(Math.min(...flight)).toBeLessThan(0.25);
+  expect(
+    Math.max(...flight.slice(flight.findIndex((x) => x < 0.25))),
+  ).toBeGreaterThan(0.45);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(ball).toBeDisabled();
+  await expect(ball).toHaveCSS("transform", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(ball).toBeEnabled();
 });
 test("full portrait orbit stays inside the screen and clear of the hero copy", async ({
   page,

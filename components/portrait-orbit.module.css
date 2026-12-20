@@ -59,11 +59,14 @@
 }
 
 .portrait-moon {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
   width: clamp(42px, 18%, 64px);
   aspect-ratio: 1;
+}
+
+.ball {
+  position: absolute;
+  inset: 0;
+  padding: 0;
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 50%;
   background: var(--sage);
@@ -73,15 +76,86 @@
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -3px;
-  padding-right: 3px;
 }
 
-.portrait-moon::before {
+.ball::before {
   content: "";
   position: absolute;
   inset: -5px;
   border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
   border-radius: 50%;
+  transition:
+    border-color 150ms,
+    scale 150ms;
+}
+
+.ball:enabled {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ball:enabled:hover::before,
+[data-toy="held"] .ball::before {
+  border-color: var(--accent);
+  scale: 1.08;
+}
+
+.ball:focus-visible {
+  border-radius: 50%;
+}
+
+.hint {
+  position: absolute;
+  bottom: -7%;
+  right: -7%;
+  width: 32%;
+  height: 32%;
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  rotate: -18deg;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ball:not([data-played]) .hint {
+    animation: grab-hint 3.6s 0.8s both;
+  }
+}
+
+@keyframes grab-hint {
+  0%,
+  100% {
+    opacity: 0;
+    translate: 4px 4px;
+  }
+  15%,
+  75% {
+    opacity: 0.85;
+    translate: 0;
+  }
+  40% {
+    opacity: 0.85;
+    translate: -4px -3px;
+  }
+}
+
+[data-toy] .portrait-orbit-plane,
+.portrait-orbit-plane:focus-within {
+  /* Lift the sphere out of the animated depth plane during play. */
+  z-index: 4 !important;
+}
+
+[data-toy] .portrait-moon-trail {
+  visibility: hidden;
+}
+
+[data-toy="held"] .ball {
+  cursor: grabbing;
 }
 
 .portrait-moon-trail {
@@ -101,7 +175,7 @@
   opacity: 0.3;
 }
 
-.portrait-moon:has([data-sphere-state="ready"]) {
+.ball:has([data-sphere-state="ready"]) {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
@@ -132,36 +206,17 @@
   }
 }
 
-[data-orbit-paused="true"] .portrait-orbit-plane,
-[data-orbit-paused="true"] .portrait-orbit-plane > span,
+[data-toy="held"] .portrait-orbit-plane,
+[data-toy="held"] .portrait-orbit-plane > span,
 [data-orbit-suspended="true"] .portrait-orbit-plane,
 [data-orbit-suspended="true"] .portrait-orbit-plane > span {
   animation-play-state: paused;
 }
 
-.orbit-toggle {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.orbit-toggle:hover {
-  color: var(--ink);
-}
-
 /* Reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
-  .portrait-moon:has([data-sphere-state="ready"]) {
+  .ball:has([data-sphere-state="ready"]) {
     background: var(--sage);
     border-color: var(--line);
   }
@@ -173,9 +228,6 @@
     z-index: 3;
   }
   .portrait-moon-trail {
-    display: none;
-  }
-  .orbit-toggle {
     display: none;
   }
 }

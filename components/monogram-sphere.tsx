@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { MonogramSphereScene } from "@/lib/monogram-sphere";
 import styles from "./monogram-sphere.module.css";
 
-export function MonogramSphere({ paused }: { paused: boolean }) {
+export function MonogramSphere({
+  roll,
+}: {
+  roll: RefObject<{ x: number; y: number }>;
+}) {
   const hostRef = useRef<HTMLSpanElement>(null);
-  const pausedRef = useRef(paused);
-  const refreshRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    pausedRef.current = paused;
-    refreshRef.current();
-  }, [paused]);
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -25,8 +23,7 @@ export function MonogramSphere({ paused }: { paused: boolean }) {
     let loading = false;
     let idle: number | undefined;
     let timer: number | undefined;
-    const shouldRun = () =>
-      inView && !document.hidden && !motion.matches && !pausedRef.current;
+    const shouldRun = () => inView && !document.hidden && !motion.matches;
     function fail() {
       failed = true;
       scene?.dispose();
@@ -45,7 +42,7 @@ export function MonogramSphere({ paused }: { paused: boolean }) {
           document.fonts.ready,
         ]);
         if (cancelled || !shouldRun()) return;
-        scene = module.createMonogramSphere(host!, fail);
+        scene = module.createMonogramSphere(host!, fail, () => roll.current);
         host!.dataset.sphereState = "ready";
         scene.setActive(shouldRun());
       } catch {
@@ -78,7 +75,6 @@ export function MonogramSphere({ paused }: { paused: boolean }) {
         }
       }
     }
-    refreshRef.current = refresh;
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       refresh();
@@ -88,7 +84,6 @@ export function MonogramSphere({ paused }: { paused: boolean }) {
     motion.addEventListener("change", refresh);
     return () => {
       cancelled = true;
-      refreshRef.current = () => {};
       observer.disconnect();
       document.removeEventListener("visibilitychange", refresh);
       motion.removeEventListener("change", refresh);
@@ -96,7 +91,7 @@ export function MonogramSphere({ paused }: { paused: boolean }) {
       if (timer !== undefined) window.clearTimeout(timer);
       scene?.dispose();
     };
-  }, []);
+  }, [roll]);
   return (
     <span
       ref={hostRef}

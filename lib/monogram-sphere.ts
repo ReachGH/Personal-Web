@@ -14,6 +14,7 @@ import {
 export function createMonogramSphere(
   host: HTMLElement,
   onContextLost: () => void,
+  readRoll: () => { x: number; y: number },
 ) {
   const textureCanvas = document.createElement("canvas");
   textureCanvas.width = 512;
@@ -111,8 +112,10 @@ export function createMonogramSphere(
       (spinPhase + (Math.min(now - lastDraw, 100) / spinDuration) * fullTurn) %
       fullTurn;
     // Linger on the readable front/back marks, then move faster through
-    // edge-on views. The spin stays continuous and never reverses direction.
-    sphere.rotation.y = spinPhase - 0.38 * Math.sin(2 * spinPhase);
+    // edge-on views. The toy adds rotation proportional to displacement.
+    const roll = readRoll();
+    sphere.rotation.x = roll.x;
+    sphere.rotation.y = spinPhase - 0.38 * Math.sin(2 * spinPhase) + roll.y;
     lastDraw = now;
     render();
   }

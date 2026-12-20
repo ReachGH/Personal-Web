@@ -59,27 +59,6 @@ test("sphere spin has bounded rendering cost and pauses when inactive", async ({
       .locator('[data-ui~="monogram-sphere"]')
       .evaluate((element) => element.getAnimations().length),
   ).toBe(0);
-  await page
-    .getByRole("button", {
-      name: "Pause orbit animation",
-    })
-    .click();
-  await expect(
-    page.locator('[data-ui~="portrait-orbit-shell"]'),
-  ).toHaveAttribute("data-orbit-paused", "true");
-  await expect(canvas).toHaveAttribute("data-render-state", "idle");
-  const pausedDraws = await countDraws(page);
-  await page.waitForTimeout(200);
-  expect(await countDraws(page)).toBe(pausedDraws);
-  await page
-    .getByRole("button", {
-      name: "Play orbit animation",
-    })
-    .click();
-  await expect(
-    page.locator('[data-ui~="portrait-orbit-shell"]'),
-  ).toHaveAttribute("data-orbit-paused", "false");
-  await expect(canvas).toHaveAttribute("data-render-state", "running");
   await page.locator("#contact").scrollIntoViewIfNeeded();
   await expect(
     page.locator('[data-ui~="portrait-orbit-shell"]'),
