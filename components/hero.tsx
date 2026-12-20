@@ -7,11 +7,11 @@ import { cn } from "@/lib/classnames";
 export function Hero() {
   return (
     <section
-      className={cn(styles["hero"], "container")}
+      className={styles["hero"]}
       aria-labelledby="hero-title"
-      data-ui="hero container"
+      data-ui="hero"
     >
-      <div className={styles["hero-grid"]}>
+      <div className={cn(styles["hero-grid"], "container")}>
         <div data-ui="hero-copy">
           <h1 id="hero-title">
             Hi, I’m{" "}

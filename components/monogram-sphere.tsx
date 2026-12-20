@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import type { SpherePose } from "@/lib/portrait-orbit";
 import type { MonogramSphereScene } from "@/lib/monogram-sphere";
 import styles from "./monogram-sphere.module.css";
 
 export function MonogramSphere({
-  roll,
+  readPose,
+  sceneRef,
 }: {
-  roll: RefObject<{ x: number; y: number }>;
+  readPose: () => SpherePose;
+  sceneRef: RefObject<MonogramSphereScene | undefined>;
 }) {
   const hostRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -27,6 +30,7 @@ export function MonogramSphere({
     function fail() {
       failed = true;
       scene?.dispose();
+      sceneRef.current = undefined;
       scene = undefined;
       host!.dataset.sphereState = "fallback";
     }
@@ -42,7 +46,8 @@ export function MonogramSphere({
           document.fonts.ready,
         ]);
         if (cancelled || !shouldRun()) return;
-        scene = module.createMonogramSphere(host!, fail, () => roll.current);
+        scene = module.createMonogramSphere(host!, fail, readPose);
+        sceneRef.current = scene;
         host!.dataset.sphereState = "ready";
         scene.setActive(shouldRun());
       } catch {
@@ -90,8 +95,9 @@ export function MonogramSphere({
       if (idle !== undefined) window.cancelIdleCallback(idle);
       if (timer !== undefined) window.clearTimeout(timer);
       scene?.dispose();
+      sceneRef.current = undefined;
     };
-  }, [roll]);
+  }, [readPose, sceneRef]);
   return (
     <span
       ref={hostRef}

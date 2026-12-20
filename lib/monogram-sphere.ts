@@ -4,17 +4,19 @@ import {
   DirectionalLight,
   Mesh,
   MeshLambertMaterial,
-  OrthographicCamera,
+  PerspectiveCamera,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
   WebGLRenderer,
 } from "three";
 
+import { cameraZ, project, type SpherePose } from "./portrait-orbit";
+
 export function createMonogramSphere(
   host: HTMLElement,
   onContextLost: () => void,
-  readRoll: () => { x: number; y: number },
+  readPose: () => SpherePose,
 ) {
   const textureCanvas = document.createElement("canvas");
   textureCanvas.width = 512;
@@ -36,8 +38,10 @@ export function createMonogramSphere(
   canvas.dataset.maxFps = "30";
   renderer.setClearColor(0x000000, 0);
   const scene = new Scene();
-  const camera = new OrthographicCamera(-1.12, 1.12, 1.12, -1.12, 0.1, 10);
-  camera.position.z = 4;
+  // One world unit projects to one screen unit at z=0.
+  const fov = (360 / Math.PI) * Math.atan(600 / cameraZ);
+  const camera = new PerspectiveCamera(fov, 1, 1, cameraZ * 2);
+  camera.position.z = cameraZ;
 
   const texture = new CanvasTexture(textureCanvas);
   texture.colorSpace = SRGBColorSpace;
@@ -46,7 +50,6 @@ export function createMonogramSphere(
   // Lambert shading adds form without reflective highlights or shadow maps.
   const material = new MeshLambertMaterial({ map: texture });
   const sphere = new Mesh(geometry, material);
-  sphere.rotation.set(0, 0, -0.08);
   scene.add(sphere);
   // Compensate for Lambert's 1/PI response: roughly 94–104% base colour.
   scene.add(new AmbientLight(0xffffff, Math.PI * 0.94));
@@ -64,8 +67,27 @@ export function createMonogramSphere(
   const spinDuration = 10000;
   let spinPhase = 0;
 
-  function render() {
-    if (!disposed) renderer.render(scene, camera);
+  function render(frontFacing = false) {
+    if (disposed) return;
+    const pose = readPose();
+    const position = frontFacing ? { x: 0, y: 0, z: 0 } : pose.position;
+    const { diameter, roll } = pose;
+    sphere.position.set(position.x, -position.y, position.z);
+    sphere.scale.setScalar(diameter * 0.45);
+    sphere.rotation.set(
+      frontFacing ? 0 : roll.x,
+      frontFacing ? 0 : spinPhase - 0.38 * Math.sin(2 * spinPhase) + roll.y,
+      frontFacing ? 0 : -0.08,
+    );
+
+    // Render a fixed-size crop of the camera frustum centred on the mesh.
+    // Cancel the hit target's CSS scale so only the camera magnifies the ball.
+    const { x, y, scale } = project(position);
+    const side = diameter * 2.25;
+    const origin = (1200 - side) / 2;
+    camera.setViewOffset(1200, 1200, origin + x, origin + y, side, side);
+    if (!frontFacing) canvas.style.transform = `scale(${2.25 / scale})`;
+    renderer.render(scene, camera);
   }
 
   function updateTheme() {
@@ -94,7 +116,7 @@ export function createMonogramSphere(
     // This is a 42–64 CSS-pixel object, not a full-hero WebGL surface.
     const side = Math.min(
       160,
-      Math.ceil(host.clientWidth * Math.min(devicePixelRatio, 2)),
+      Math.ceil(host.clientWidth * 2.25 * devicePixelRatio),
     );
     if (side > 0 && (canvas.width !== side || canvas.height !== side)) {
       renderer.setSize(side, side, false);
@@ -111,11 +133,6 @@ export function createMonogramSphere(
     spinPhase =
       (spinPhase + (Math.min(now - lastDraw, 100) / spinDuration) * fullTurn) %
       fullTurn;
-    // Linger on the readable front/back marks, then move faster through
-    // edge-on views. The toy adds rotation proportional to displacement.
-    const roll = readRoll();
-    sphere.rotation.x = roll.x;
-    sphere.rotation.y = spinPhase - 0.38 * Math.sin(2 * spinPhase) + roll.y;
     lastDraw = now;
     render();
   }
@@ -149,6 +166,18 @@ export function createMonogramSphere(
 
   return {
     setActive,
+    snapshot(destination: HTMLCanvasElement) {
+      // Copy a centred, upright view while the drawing buffer is valid.
+      // The header moves this frame without needing its own renderer.
+      const ctx = destination.getContext("2d");
+      if (!ctx || disposed) return false;
+      render(true);
+      const side = canvas.width / 2.25;
+      const inset = (canvas.width - side) / 2;
+      destination.width = destination.height = 128;
+      ctx.drawImage(canvas, inset, inset, side, side, 0, 0, 128, 128);
+      return true;
+    },
     dispose() {
       if (disposed) return;
       setActive(false);

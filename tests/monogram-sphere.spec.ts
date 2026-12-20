@@ -22,6 +22,69 @@ test.beforeEach(async ({ page }) => {
     };
   });
 });
+test("a fixed-radius mesh travels through depth under perspective", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Inspect the actual uniforms sent to the GPU, independent of DOM sizing.
+    const gl = WebGL2RenderingContext.prototype;
+    const get = gl.getUniformLocation;
+    const matrix = gl.uniformMatrix4fv;
+    const names = new WeakMap<WebGLUniformLocation, string>();
+    gl.getUniformLocation = function (program, name) {
+      const location = get.call(this, program, name);
+      if (location) names.set(location, name);
+      return location;
+    };
+    gl.uniformMatrix4fv = function (location, transpose, data, ...rest) {
+      if (location && this.canvas instanceof HTMLCanvasElement) {
+        const name = names.get(location);
+        const values = Array.from(data);
+        if (name === "projectionMatrix")
+          this.canvas.dataset.perspective = String(values[11]);
+        if (name === "modelViewMatrix") {
+          this.canvas.dataset.distance = String(-values[14]);
+          this.canvas.dataset.radius = String(
+            Math.hypot(...values.slice(0, 3)),
+          );
+        }
+      }
+      return matrix.call(this, location, transpose, data, ...rest);
+    };
+  });
+  await page.goto("/");
+  const canvas = page.locator('[data-ui~="monogram-sphere"] canvas');
+  await expect(canvas).toHaveAttribute("data-perspective", "-1", {
+    timeout: 20000,
+  });
+  const moon = page.locator('[data-ui~="portrait-moon"]');
+  async function seek(time: number) {
+    await moon.evaluate((element, ms) => {
+      const orbit = element.getAnimations()[0];
+      orbit.pause();
+      orbit.currentTime = ms;
+    }, time);
+  }
+  const distance = async () =>
+    Number(await canvas.getAttribute("data-distance"));
+  await seek(2654);
+  await expect.poll(distance).toBeLessThan(4100);
+  const radius = Number(await canvas.getAttribute("data-radius"));
+  expect(radius).toBeGreaterThan(0);
+  await seek(14654);
+  await expect.poll(distance).toBeGreaterThan(7900);
+  expect(Number(await canvas.getAttribute("data-radius"))).toBeCloseTo(
+    radius,
+    3,
+  );
+  await page
+    .getByRole("button", { name: "Flick the orbiting monogram" })
+    .press("Enter");
+  await expect
+    .poll(distance, { intervals: [40, 60, 80], timeout: 2500 })
+    .toBeLessThan(4000);
+});
+
 test("sphere spin has bounded rendering cost and pauses when inactive", async ({
   page,
 }) => {

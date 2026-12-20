@@ -1,4 +1,121 @@
 import { expect, test } from "@playwright/test";
+import { advanceFlight } from "../lib/orbit-physics";
+import { cameraZ, orbitAt } from "../lib/portrait-orbit";
+
+test("fast diagonal throws stay inside the corner and depth bounds", () => {
+  const walls = { left: -6800, right: 1400, top: -710, bottom: 700 };
+  const radius = 90;
+  const flight = {
+    position: orbitAt(0),
+    velocity: { x: -12500, y: -8000, z: 6500 },
+    elapsed: 0,
+    freeTime: 3.05,
+  };
+  let settled = false;
+  for (let frame = 0; frame < 420 && !settled; frame++) {
+    settled = advanceFlight(
+      flight,
+      walls,
+      radius,
+      orbitAt((frame * 1000) / 60),
+      orbitAt(((frame + 1) * 1000) / 60),
+      1 / 60,
+    );
+    const { x, y, z } = flight.position;
+    const distance = (centre: number, edge: number, outward: number) =>
+      (outward * (edge - centre - (edge * z) / cameraZ)) /
+      Math.hypot(1, edge / cameraZ);
+    expect(
+      Math.min(
+        distance(x, walls.left, -1),
+        distance(x, walls.right, 1),
+        distance(y, walls.top, -1),
+        distance(y, walls.bottom, 1),
+      ),
+    ).toBeGreaterThanOrEqual(radius - 0.001);
+  }
+  expect(settled).toBe(true);
+});
+
+test("cancelling a drag restores the orbit and a tap tolerates pointer jitter", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const stage = page.locator("[data-orbit-stage]");
+  const ball = stage.getByRole("button", {
+    name: "Flick the orbiting monogram",
+  });
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  const paths = stage.locator("svg path");
+  const original = await paths.evaluateAll((elements) =>
+    elements.map((el) => el.getAttribute("d")),
+  );
+  const box = (await ball.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const session = await page.context().newCDPSession(page);
+  if (isMobile) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - 50, y: y - 50 }],
+    });
+    await expect(stage).toHaveAttribute("data-toy", "held");
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchCancel",
+      touchPoints: [],
+    });
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 50, y - 50);
+    await expect(stage).toHaveAttribute("data-toy", "held");
+    await ball.evaluate((button) => button.releasePointerCapture(1));
+    await page.mouse.up();
+  }
+  await expect(stage).not.toHaveAttribute("data-toy", /.+/);
+  expect(
+    await paths.evaluateAll((elements) =>
+      elements.map((el) => el.getAttribute("d")),
+    ),
+  ).toEqual(original);
+  const next = (await ball.boundingBox())!;
+  const centre = { x: next.x + next.width / 2, y: next.y + next.height / 2 };
+  if (isMobile) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [centre],
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ ...centre, x: centre.x + 2 }],
+    });
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } else {
+    await page.mouse.move(centre.x, centre.y);
+    await page.mouse.down();
+    await page.mouse.move(centre.x + 2, centre.y);
+    await page.mouse.up();
+  }
+  await expect(stage).toHaveAttribute("data-toy", "flying");
+  await expect
+    .poll(async () => {
+      const moving = (await ball.boundingBox())!;
+      return Math.abs(moving.x + moving.width / 2 - centre.x);
+    })
+    .toBeGreaterThan(55);
+});
 test("orbit SVG matches server and browser despite tiny trig differences", async ({
   page,
   request,
@@ -187,22 +304,25 @@ test("keyboard flicks bounce across the hero and respect live motion changes", a
     "data-toy",
     "flying",
   );
-  await expect(ball).toHaveAttribute("data-played", "");
+  await expect(ball.locator("svg")).toHaveCount(0);
   // A flick traverses the hero and reverses at a wall before capture begins.
   const flight = await ball.evaluate(async (button) => {
     const hero = button.closest("section")!.getBoundingClientRect();
     const xs: number[] = [];
+    const layers = new Set<string>();
     const start = performance.now();
     while (performance.now() - start < 1400) {
       const rect = button.getBoundingClientRect();
+      layers.add(getComputedStyle(button.parentElement!).zIndex);
       xs.push((rect.x + rect.width / 2 - hero.left) / hero.width);
       await new Promise(requestAnimationFrame);
     }
-    return xs;
+    return { xs, layers: [...layers] };
   });
-  expect(Math.min(...flight)).toBeLessThan(0.25);
+  expect(flight.layers).toEqual(expect.arrayContaining(["4", "1"]));
+  expect(Math.min(...flight.xs)).toBeLessThan(0.25);
   expect(
-    Math.max(...flight.slice(flight.findIndex((x) => x < 0.25))),
+    Math.max(...flight.xs.slice(flight.xs.findIndex((x) => x < 0.25))),
   ).toBeGreaterThan(0.45);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(ball).toBeDisabled();
@@ -210,6 +330,43 @@ test("keyboard flicks bounce across the hero and respect live motion changes", a
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(ball).toBeEnabled();
 });
+test("moving the mouse across a flying sphere leaves its trajectory alone", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop mouse and flight path only");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const ball = page.getByRole("button", {
+    name: "Flick the orbiting monogram",
+  });
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  await ball.press("Enter");
+  await page.waitForTimeout(320);
+  const movement = await ball.evaluate(async (button) => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2,
+      y = rect.top + rect.height / 2;
+    for (const clientX of [x - 60, x + 60]) {
+      button.closest("section")!.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerType: "mouse",
+          clientX,
+          clientY: y,
+        }),
+      );
+    }
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const next = button.getBoundingClientRect();
+    return next.left + next.width / 2 - x;
+  });
+  expect(movement).toBeLessThan(0);
+});
+
 test("full portrait orbit stays inside the screen and clear of the hero copy", async ({
   page,
 }) => {

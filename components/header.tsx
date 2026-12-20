@@ -62,6 +62,19 @@ export function Header() {
   return (
     <header className={styles["site-header"]} data-ui="site-header">
       <div className={styles["header-surface"]} data-ui="header-surface">
+        {isHome && (
+          <div
+            className={styles["header-ball"]}
+            data-header-ball
+            aria-hidden="true"
+            hidden
+          >
+            <canvas />
+            <span>
+              r<span className="orange">.</span>
+            </span>
+          </div>
+        )}
         <div className={cn("container", styles["header-inner"])}>
           <HeaderLink
             href={isHome ? "#top" : "/"}

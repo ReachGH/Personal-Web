@@ -45,6 +45,166 @@ test("header stays full-width while scrolling and the name returns to the top", 
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await expect(brand).toBeVisible();
 });
+test("scrolling during a throw carries the ball behind the links, then back to orbit", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const ball = page.getByRole("button", {
+    name: "Flick the orbiting monogram",
+  });
+  const headerBall = page.locator("[data-header-ball]");
+  await expect(page.locator("[data-orbit-stage] canvas")).toHaveAttribute(
+    "data-render-state",
+    "running",
+  );
+  await ball.press("Enter");
+  await expect(page.locator("[data-orbit-stage]")).toHaveAttribute(
+    "data-toy",
+    "flying",
+  );
+  await scroll(page, 860);
+  await expect(headerBall).toBeVisible();
+  await expect(headerBall).toHaveAttribute("data-textured", "");
+  await expect(headerBall).toHaveCSS("pointer-events", "none");
+  await expect(page.locator("[data-orbit-stage]")).toHaveAttribute(
+    "data-toy",
+    "header",
+  );
+  await expect(page.locator("[data-orbit-stage] button")).toBeHidden();
+  await page.waitForTimeout(380);
+  const travel = await headerBall.evaluate(async (el) => {
+    const bounds = el.parentElement!.getBoundingClientRect();
+    const positions: number[] = [];
+    const started = performance.now();
+    while (performance.now() - started < 450) {
+      const rect = el.getBoundingClientRect();
+      const y = rect.y + rect.height / 2;
+      if (y < bounds.top || y > bounds.bottom)
+        throw Error("Ball escaped header");
+      positions.push(rect.x + rect.width / 2);
+      await new Promise(requestAnimationFrame);
+    }
+    return Math.max(...positions) - Math.min(...positions);
+  });
+  expect(travel).toBeGreaterThan(65);
+  await page.getByRole("link", { name: "sovanreach in, home" }).click();
+  await expect(headerBall).toBeHidden();
+  await expect(ball).toBeEnabled();
+  await expect(ball).toBeVisible();
+  await expect(page.locator("[data-orbit-stage] canvas")).toHaveAttribute(
+    "data-render-state",
+    "running",
+  );
+});
+
+test("the header ball gains speed on faster scrolls and respects reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const ball = page.locator("[data-header-ball]");
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  await scroll(page, 32);
+  await page.waitForTimeout(650);
+  const speed = () =>
+    ball.evaluate(async (el) => {
+      let last = el.getBoundingClientRect();
+      const start = performance.now();
+      let distance = 0;
+      while (performance.now() - start < 220) {
+        await new Promise(requestAnimationFrame);
+        const rect = el.getBoundingClientRect();
+        distance += Math.abs(
+          rect.left + rect.width / 2 - last.left - last.width / 2,
+        );
+        last = rect;
+      }
+      return distance / (performance.now() - start);
+    });
+  const slow = await speed();
+  expect(slow).toBeGreaterThan(0);
+  await scroll(page, 1300);
+  expect(await speed()).toBeGreaterThan(slow * 1.5);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(ball).toBeHidden();
+  await scroll(page, 2000);
+  await expect(ball).toBeHidden();
+});
+
+test("small scroll reversals do not interrupt the ball returning to orbit", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const headerBall = page.locator("[data-header-ball]");
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  await scroll(page, 900);
+  await expect(headerBall).toBeVisible();
+  await scroll(page, 100);
+  await scroll(page, 104);
+  await expect(headerBall).toBeHidden();
+  await scroll(page, 108);
+  await expect(headerBall).toBeHidden();
+  await scroll(page, 180);
+  await expect(headerBall).toBeVisible();
+});
+
+test("the navbar ball turns during the pull and keeps turning at later bounces", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const ball = page.locator("[data-header-ball]");
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  await scroll(page, 860);
+  await expect(ball).toBeVisible();
+  const sample = (duration: number) =>
+    ball.evaluate(async (element, duration) => {
+      const positions = [];
+      let previousAngle: number | undefined;
+      let rotation = 0;
+      const start = performance.now();
+      while (performance.now() - start < duration) {
+        const transform = new DOMMatrixReadOnly(
+          getComputedStyle(element).transform,
+        );
+        const angle = Math.atan2(transform.b, transform.a);
+        if (previousAngle !== undefined) {
+          const difference = angle - previousAngle;
+          rotation += Math.abs(
+            Math.atan2(Math.sin(difference), Math.cos(difference)),
+          );
+        }
+        previousAngle = angle;
+        positions.push(transform.m41);
+        await new Promise(requestAnimationFrame);
+      }
+      return {
+        rotation,
+        travel: Math.max(...positions) - Math.min(...positions),
+      };
+    }, duration);
+  expect((await sample(190)).rotation).toBeGreaterThan(0.15);
+  // Let the initial boost and spin fade, then sample at least one bounce.
+  await page.waitForTimeout(5200);
+  const drift = await sample(2200);
+  expect(drift.travel).toBeGreaterThan(45);
+  expect(drift.rotation).toBeGreaterThan(0.08);
+  await scroll(page, 0);
+  expect((await sample(190)).rotation).toBeGreaterThan(0.15);
+  await expect(ball).toBeHidden();
+});
+
 test("case studies and homepage anchors keep the same header", async ({
   page,
 }) => {

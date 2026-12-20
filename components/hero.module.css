@@ -1,8 +1,7 @@
 .hero {
   padding-top: 0;
-  /* Contain transformed motion-path scroll bounds, with room for the moon halo. */
+  /* Allow throws across the gutters without scrolling the page sideways. */
   overflow: clip;
-  overflow-clip-margin: 48px;
 }
 
 .hero-grid {
@@ -100,9 +99,6 @@
 }
 
 @media (max-width: 1100px) {
-  .hero {
-    overflow-clip-margin: 40px;
-  }
   .hero h1 {
     letter-spacing: -3.6px;
   }
@@ -138,7 +134,6 @@
 @media (max-width: 760px) {
   .hero {
     padding-top: 0;
-    overflow-clip-margin: 20px;
   }
   .hero-grid {
     padding-block: var(--space-6);

@@ -5,12 +5,7 @@
 .portrait-stage {
   position: relative;
   isolation: isolate;
-}
-
-@property --portrait-orbit-phase {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0.12;
+  container-type: inline-size;
 }
 
 .portrait-orbit-track {
@@ -19,7 +14,6 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  transform: rotate(-28deg);
   fill: none;
   stroke: var(--ink);
   stroke-linecap: round;
@@ -30,32 +24,12 @@
   z-index: 3;
 }
 
-.portrait-orbit-plane {
-  position: absolute;
-  inset: 0;
-  transform: rotate(-28deg);
-  pointer-events: none;
-  animation: portrait-orbit-depth 24s linear infinite;
-}
-
 .portrait-moon,
 .portrait-moon-trail {
-  /* Continuous speed variation: about 20% faster near, 20% slower far.
-     The cosine offset preserves the initial position and seamless loop. */
-  --orbit-progress: calc(
-    var(--portrait-orbit-phase) + 0.032 *
-      (cos(43.2deg) - cos(calc(var(--portrait-orbit-phase) * 360deg)))
-  );
-  --portrait-orbit-angle: calc(var(--orbit-progress) * 360deg);
   position: absolute;
-  top: 0;
-  left: 0;
-  offset-path: ellipse(56% 40% at 50% 48%);
-  offset-distance: calc(var(--orbit-progress) * 100%);
-  offset-rotate: 0deg;
-  animation: portrait-orbit 24s linear infinite;
-  transform: rotate(28deg)
-    scale(calc(0.98 + 0.32 * sin(var(--portrait-orbit-angle))));
+  left: 50%;
+  top: 48%;
+  pointer-events: none;
 }
 
 .portrait-moon {
@@ -107,51 +81,35 @@
   border-radius: 50%;
 }
 
-.hint {
-  position: absolute;
-  bottom: -7%;
-  right: -7%;
-  width: 32%;
-  height: 32%;
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 1.6;
-  rotate: -18deg;
-  pointer-events: none;
-  opacity: 0;
+.portrait-moon[data-depth="back"] {
+  z-index: 1 !important;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ball:not([data-played]) .hint {
-    animation: grab-hint 3.6s 0.8s both;
-  }
-}
-
-@keyframes grab-hint {
-  0%,
-  100% {
-    opacity: 0;
-    translate: 4px 4px;
-  }
-  15%,
-  75% {
-    opacity: 0.85;
-    translate: 0;
-  }
-  40% {
-    opacity: 0.85;
-    translate: -4px -3px;
-  }
-}
-
-[data-toy] .portrait-orbit-plane,
-.portrait-orbit-plane:focus-within {
-  /* Lift the sphere out of the animated depth plane during play. */
+.portrait-moon[data-depth="front"],
+[data-toy="held"] .portrait-moon,
+.portrait-moon:has(.ball:focus-visible):not([data-depth]) {
   z-index: 4 !important;
 }
 
-[data-toy] .portrait-moon-trail {
+[data-toy="held"] .portrait-moon-trail {
   visibility: hidden;
+}
+
+[data-toy="header"] .portrait-moon,
+[data-toy="header"] .portrait-moon-trail {
+  visibility: hidden;
+}
+
+[data-toy="flying"] .portrait-moon-trail {
+  transform: var(--flight-trail) !important;
+  z-index: var(--trail-depth) !important;
+}
+
+[data-toy="flying"] .ball::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
 }
 
 [data-toy="held"] .ball {
@@ -159,8 +117,6 @@
 }
 
 .portrait-moon-trail {
-  /* Follow the moon's exact motion, 0.72 seconds behind it. */
-  animation-delay: -23.28s;
   width: 4px;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -169,8 +125,6 @@
 }
 
 .portrait-moon-trail-faint {
-  /* The second dot follows 1.2 seconds behind the moon. */
-  animation-delay: -22.8s;
   width: 3px;
   opacity: 0.3;
 }
@@ -181,51 +135,12 @@
   box-shadow: none;
 }
 
-@keyframes portrait-orbit {
-  0% {
-    --portrait-orbit-phase: 0.12;
-  }
-  100% {
-    --portrait-orbit-phase: 1.12;
-  }
-}
-
-@keyframes portrait-orbit-depth {
-  /* Crossings of the variable-speed path at its left/right ends. */
-  0%,
-  32.6466% {
-    z-index: 3;
-  }
-  32.6467%,
-  88.8626% {
-    z-index: 1;
-  }
-  88.8627%,
-  100% {
-    z-index: 3;
-  }
-}
-
-[data-toy="held"] .portrait-orbit-plane,
-[data-toy="held"] .portrait-orbit-plane > span,
-[data-orbit-suspended="true"] .portrait-orbit-plane,
-[data-orbit-suspended="true"] .portrait-orbit-plane > span {
-  animation-play-state: paused;
-}
-
 /* Reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
   .ball:has([data-sphere-state="ready"]) {
     background: var(--sage);
     border-color: var(--line);
-  }
-  .portrait-orbit-plane,
-  .portrait-orbit-plane > span {
-    animation: none;
-  }
-  .portrait-orbit-plane {
-    z-index: 3;
   }
   .portrait-moon-trail {
     display: none;
