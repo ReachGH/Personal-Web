@@ -31,13 +31,7 @@ export function Hero() {
           <div className={styles["hero-description"]}>
             <p className={styles["hero-intro"]}>Nice to meet you :)</p>
             <p className={styles["hero-story"]}>
-              From talking with farmers in Cambodia to integrating business
-              systems in Australia.
-            </p>
-            <p>
-              These days, I’m studying Computer Science on the Gold Coast.
-              Outside class, I build apps, tinker with game servers, and follow
-              ideas to see where they lead.
+ Currently building softwares, experimenting with AI, or working on whatever caught my interest that week.
             </p>
           </div>
         </div>
