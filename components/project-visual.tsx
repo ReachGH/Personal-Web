@@ -1,10 +1,4 @@
-import {
-  ArrowDown,
-  Network,
-  Server,
-  ShieldCheck,
-  Terminal,
-} from "lucide-react";
+import { ArrowDown, Network, Server, ShieldCheck } from "lucide-react";
 import type { ProjectSlug } from "@/data/projects";
 import { projectScreenshots } from "@/data/screenshots";
 import { ScreenshotPreview } from "./project-screenshots";
@@ -13,13 +7,8 @@ import { cn } from "@/lib/classnames";
 
 function InfrastructureVisual() {
   return (
-    <div className={styles["infra-scene"]}>
+    <div className={styles["infra-scene"]} aria-hidden="true">
       <div className={styles["infra-grid"]} />
-      <div className={styles["infra-topline"]}>
-        <Terminal size={14} />
-        <span>the things behind the screen</span>
-        <span className={styles["infra-green-dot"]} />
-      </div>
       <div className={styles["infra-title"]}>
         Beyond
         <br />
@@ -67,9 +56,6 @@ function InfrastructureVisual() {
           <span>Windows + Docker</span>
         </div>
       </div>
-      <span className={styles["scene-caption"]}>
-        TWO SETUPS. DIFFERENT ENGINEERING CHALLENGES.
-      </span>
     </div>
   );
 }
@@ -85,7 +71,6 @@ export function ProjectVisual({
   const visualClassName = cn(
     styles["project-visual"],
     presentation === "featured" && styles["visual-featured"],
-    presentation === "personal" && styles["visual-personal"],
   );
   if (projectScreenshots[slug]) {
     return (
@@ -108,9 +93,7 @@ export function ProjectVisual({
       role="img"
       aria-label="Two separate hosting paths: Minecraft through a VPS and SSH tunnel; Palworld on a Windows host with Docker and persistent data."
     >
-      <div aria-hidden="true">
-        <InfrastructureVisual />
-      </div>
+      <InfrastructureVisual />
       <span
         className={styles["concept-label"]}
         aria-hidden="true"

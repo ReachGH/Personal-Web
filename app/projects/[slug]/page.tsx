@@ -61,27 +61,16 @@ export default async function ProjectPage({
           className={cn("container", styles["case-hero"])}
           data-ui="container case-hero"
         >
-          <Link href="/#work" className={cn("text-link", styles["case-back"])}>
-            <ArrowLeft size={16} /> All selected work
-          </Link>
-          <div className={styles["case-kicker"]}>
-            <span className="small-label">
-              {project.kind === "professional"
-                ? "Professional work"
-                : "Personal project"}
-              {" / "}
-              {project.category}
+          <Link href="/#work" className={styles["case-back"]}>
+            <span className={styles["case-back-icon"]} aria-hidden="true">
+              <ArrowLeft size={16} />
             </span>
-          </div>
+            <span>All projects</span>
+          </Link>
           <h1>
             {project.name}
             <span className="orange">.</span>
           </h1>
-          <p className={styles["case-subtitle"]}>{project.subtitle}</p>
-          <span className={styles["case-status"]}>
-            <span />
-            {project.status}
-          </span>
           <dl className={styles["case-facts"]}>
             <div>
               <dt>MY ROLE</dt>
@@ -106,12 +95,7 @@ export default async function ProjectPage({
           </dl>
         </div>
         <figure
-          className={cn(
-            cn("container", styles["case-figure"]),
-            project.slug !== "self-hosted-infrastructure"
-              ? styles["case-figure-screenshots"]
-              : "",
-          )}
+          className={cn("container", styles["case-figure"])}
           data-ui={`container case-figure ${project.slug !== "self-hosted-infrastructure" ? "case-figure-screenshots" : ""}`}
         >
           <ProjectVisual slug={project.slug} presentation="case" />
@@ -119,9 +103,8 @@ export default async function ProjectPage({
         </figure>
         <div className={cn("container", styles["case-body"])}>
           <aside className={styles["case-aside"]}>
-            <span className="eyebrow">IN THIS CASE STUDY</span>
             <nav aria-label="Case study sections">
-              <a href="#overview">The overview</a>
+              <a href="#overview">Overview</a>
               {project.sections.map((section, index) => (
                 <a key={section.title} href={`#section-${index + 1}`}>
                   {section.title}
@@ -175,7 +158,7 @@ export default async function ProjectPage({
               className={styles["case-takeaway"]}
               data-ui="case-takeaway"
             >
-              <span className="eyebrow">WHAT I TOOK AWAY</span>
+              <h2>What I took away</h2>
               <p>{project.takeaway}</p>
             </section>
           </div>
@@ -185,13 +168,14 @@ export default async function ProjectPage({
           className={cn("container", styles["next-project"])}
           data-ui="container next-project"
         >
-          <span className="eyebrow">NEXT CASE STUDY</span>
           <Link href={`/projects/${next.slug}`}>
             <span>
+              <small>Next project</small>
               {next.name}
-              <small>{next.category}</small>
             </span>
-            <ArrowRight size={38} strokeWidth={1.2} />
+            <span className={styles["next-project-arrow"]} aria-hidden="true">
+              <ArrowRight size={24} />
+            </span>
           </Link>
         </div>
       </article>

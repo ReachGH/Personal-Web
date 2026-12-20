@@ -22,36 +22,40 @@ export function ProjectCard({
       )}
       data-ui={`project-card ${featured ? "project-card-featured" : "project-card-personal"}`}
     >
-      <Link
-        href={`/projects/${project.slug}`}
-        className={styles["project-visual-link"]}
-        aria-label={`Read the ${project.name} case study`}
-        data-ui="project-visual-link"
-      >
-        <ProjectVisual
-          slug={project.slug}
-          presentation={featured ? "featured" : "personal"}
-        />
-      </Link>
-      <div className={styles["project-card-content"]}>
+      <figure>
         <Link
-          className={styles["project-title-link"]}
           href={`/projects/${project.slug}`}
-          data-ui="project-title-link"
+          className={styles["project-visual-link"]}
+          aria-label={`Read the ${project.name} case study`}
+          data-ui="project-visual-link"
         >
-          <h3>{project.name}</h3>
+          <ProjectVisual
+            slug={project.slug}
+            presentation={featured ? "featured" : "personal"}
+          />
         </Link>
-        <p>{project.summary}</p>
-        <div className={styles["tags"]}>
-          {project.stack.slice(0, featured ? 5 : 3).map((tag) => (
+        <figcaption className={styles.tags}>
+          {project.stack.map((tag) => (
             <span key={tag}>{tag}</span>
           ))}
+        </figcaption>
+      </figure>
+      <div className={styles["project-card-content"]}>
+        <div className={styles["project-card-intro"]}>
+          <Link
+            className={styles["project-title-link"]}
+            href={`/projects/${project.slug}`}
+            data-ui="project-title-link"
+          >
+            <h3>{project.name}</h3>
+          </Link>
+          <p>{project.summary}</p>
         </div>
         <Link
-          className={cn("text-link", styles["case-link"])}
+          className={styles["case-link"]}
           href={`/projects/${project.slug}`}
         >
-          Read the case study <ArrowUpRight size={16} />
+          Read the case study <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
       </div>
     </article>

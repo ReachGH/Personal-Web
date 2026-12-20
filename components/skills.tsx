@@ -23,11 +23,9 @@ export function Skills() {
                 {group.context && (
                   <p className={styles["skill-context"]}>{group.context}</p>
                 )}
-                <div className={styles["skill-items"]}>
-                  {group.items.map((item) => (
-                    <span key={item}>{item}</span>
-                  ))}
-                </div>
+                <p className={styles["skill-items"]}>
+                  {group.items.join(", ")}
+                </p>
               </div>
             </div>
           ))}

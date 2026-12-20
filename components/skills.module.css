@@ -33,31 +33,17 @@
 }
 
 .skill-context {
-  color: #5d6a50;
-  font-size: 13px;
+  color: var(--muted);
+  font-size: var(--text-detail);
   line-height: 1.5;
   margin-top: var(--space-1);
 }
 
 .skill-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px var(--space-4);
-  font-size: 16px;
+  text-wrap: pretty;
+  font-size: var(--text-body);
   line-height: var(--leading-body);
-  margin-top: var(--space-3);
-  color: #555e4b;
-}
-
-/* Dark theme */
-
-:global(:root[data-theme="dark"]) .skill-group {
-  border-color: var(--line);
-}
-
-:global(:root[data-theme="dark"]) .skill-context,
-:global(:root[data-theme="dark"]) .skill-items {
-  color: var(--muted);
+  margin-top: var(--space-2);
 }
 
 /* Responsive layout */
@@ -84,12 +70,5 @@
   }
   .skill-group h3 {
     font-size: 19px;
-  }
-  .skill-context {
-    font-size: 13px;
-  }
-  .skill-items {
-    font-size: 15px;
-    gap: 6px var(--space-4);
   }
 }

@@ -33,7 +33,6 @@
 
 .contact-section p {
   font-size: var(--text-body);
-  color: #546343;
   line-height: var(--leading-body);
   margin-top: var(--space-4);
   max-width: 470px;
@@ -89,10 +88,6 @@
   background: #252f23;
 }
 
-:global(:root[data-theme="dark"]) .contact-section p {
-  color: var(--muted);
-}
-
 /* Responsive layout */
 
 @media (max-width: 1100px) {
@@ -124,15 +119,8 @@
     font-size: 46px;
     margin-top: 0;
   }
-  .contact-section p {
-    font-size: 16px;
-  }
   .contact-email {
     font-size: 22px;
-  }
-  .contact-side > a {
-    font-size: 14px;
-    padding-block: var(--space-3);
   }
 }
 

@@ -31,7 +31,8 @@ export function Hero() {
           <div className={styles["hero-description"]}>
             <p className={styles["hero-intro"]}>Nice to meet you :)</p>
             <p className={styles["hero-story"]}>
- Currently building softwares, experimenting with AI, or working on whatever caught my interest that week.
+              I’m building software, experimenting with AI, and following
+              whatever catches my interest this week.
             </p>
           </div>
         </div>

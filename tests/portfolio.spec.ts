@@ -71,7 +71,7 @@ test("all three case studies open and cycle to the next project", async ({
     await expect(page.locator('[data-ui~="case-hero"] h1')).toBeVisible();
     await page
       .getByRole("link", {
-        name: "All selected work",
+        name: "All projects",
       })
       .click();
     await expect(page).toHaveURL("/#work");

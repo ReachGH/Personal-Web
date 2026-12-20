@@ -2,48 +2,72 @@ import { GraduationCap, Trophy } from "lucide-react";
 import styles from "./education.module.css";
 import { cn } from "@/lib/classnames";
 
+const qualifications = [
+  {
+    title: "Bachelor of Computer Science",
+    institution: "Griffith University",
+    dates: "Mar 2025 – Nov 2026",
+    gpa: "6.47",
+    awardYears: "2025 and 2026",
+  },
+  {
+    title: "Diploma of Information Technology",
+    institution: "Griffith College",
+    dates: "Aug 2024 – Jun 2025",
+    gpa: "6.43",
+  },
+];
+
 export function Education() {
   return (
     <section
       id="education"
-      className={cn(styles["education-section"], "page-section")}
+      className={cn(styles.education, "page-section")}
       aria-labelledby="education-title"
     >
       <div className="container">
-        <div className={styles["education-heading"]}>
+        <div className="section-heading">
           <h2 id="education-title" className="section-title">
             Education & recognition
           </h2>
         </div>
-        <div className={styles["education-grid"]}>
-          <div className={styles["degree-card"]}>
-            <GraduationCap size={25} strokeWidth={1.5} />
-            <div>
-              <h3>Bachelor of Computer Science</h3>
-              <p>Griffith University</p>
-              <span>Expected completion · November 2026</span>
-            </div>
-          </div>
-          <div className={styles["degree-card"]}>
-            <GraduationCap size={25} strokeWidth={1.5} />
-            <div>
-              <h3>Diploma of Information Technology</h3>
-              <p>Griffith College</p>
-              <span>Completed · 2025</span>
-            </div>
-          </div>
-          <div className={styles["award-card"]}>
-            <Trophy size={25} strokeWidth={1.5} />
-            <div>
-              <span className="small-label">GRIFFITH UNIVERSITY / 2025</span>
-              <h3>Academic Excellence Award</h3>
-              <p>
-                Recognised among the <strong>top 5%</strong> of Griffith
-                students for academic achievement.
+        <ul className={styles.qualifications} role="list">
+          {qualifications.map((qualification) => (
+            <li className={styles.qualification} key={qualification.title}>
+              <GraduationCap
+                className={styles.cap}
+                size={25}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <div>
+                <h3>{qualification.title}</h3>
+                <p className={styles.institution}>
+                  {qualification.institution}
+                </p>
+                <p className={styles.dates}>{qualification.dates}</p>
+              </div>
+              <p className={styles.results}>
+                GPA <strong>{qualification.gpa}</strong>/7
               </p>
-            </div>
-          </div>
-        </div>
+              {qualification.awardYears && (
+                <div className={styles.award}>
+                  <Trophy size={22} strokeWidth={1.5} aria-hidden="true" />
+                  <div>
+                    <h4>Griffith Award for Academic Excellence</h4>
+                    <p className={styles.institution}>
+                      {qualification.awardYears}
+                    </p>
+                    <p className={styles.recognition}>
+                      Recognised among the <strong>top 5%</strong> of students
+                      across Griffith University.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

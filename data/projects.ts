@@ -35,13 +35,13 @@ export const projects: Project[] = [
     year: "2026",
     status: "Internship project · Demonstrated prototype",
     summary:
-      "A client onboarding platform linked to an existing CRM. During my Carelever internship, I contributed to the integration, interface development and regression testing.",
+      "During my Carelever internship, I helped build a client onboarding platform. I worked on the interface, CRM integration and regression tests.",
     role: "Software Development Intern",
     organisation: "Carelever",
     period: "Jul — Oct 2026",
     stack: ["React", "Angular", "Ruby on Rails", "PostgreSQL", "REST APIs"],
     introduction:
-      "Client onboarding involved emails, spreadsheets and manual coordination. OnboardHQ brought the outstanding requirements into a shared workflow for clients and staff, and connected that workflow to the company’s existing CRM.",
+      "Staff used emails and spreadsheets to coordinate client onboarding. OnboardHQ gave clients and staff a shared view of outstanding tasks and linked those tasks to the company’s existing CRM.",
     contributions: [
       "Client and staff onboarding interfaces",
       "Two-way task completion integration",
@@ -104,7 +104,7 @@ export const projects: Project[] = [
     year: "2021 — 2022",
     status: "Investor-funded prototype · Not publicly launched",
     summary:
-      "EzePick, a grocery marketplace prototype built at Sabai Code. I led React Native mobile development and gathered requirements through conversations with farmers.",
+      "I led mobile development for EzePick, a grocery marketplace prototype built with React Native. I spoke with farmers to understand what they needed from the app.",
     role: "Full Stack Developer (Lead Developer)",
     organisation: "Sabai Code",
     period: "Jul 2021 — Jun 2022",
@@ -128,8 +128,8 @@ export const projects: Project[] = [
       {
         title: "Take responsibility across the stack",
         paragraphs: [
-          "As the lead developer for the application’s mobile development, I built React Native interfaces and contributed to the Node.js backend. Firebase services supported the prototype.",
-          "My work involved translating requirements into marketplace functionality, connecting the mobile application to backend services, and refining the prototype with stakeholder feedback. Technical ownership also meant communicating what could be built and what needed further clarification.",
+          "I led mobile development, built the React Native interfaces and contributed to the Node.js backend. We used Firebase services to support the prototype.",
+          "I connected the app to backend services and refined the prototype based on stakeholder feedback. When a request was unclear, I had to explain what we could build and ask for the details we needed.",
         ],
       },
     ],
@@ -146,7 +146,7 @@ export const projects: Project[] = [
     category: "Infrastructure & networking",
     status: "Hands-on self-hosting & troubleshooting",
     summary:
-      "Two game-server setups, with different challenges: VPS-assisted Minecraft connectivity and a Docker-hosted Palworld server. A practical education in what runs underneath.",
+      "I hosted Minecraft at home using a VPS and an SSH tunnel. For Palworld, I used Docker on Windows and managed the server’s save data.",
     role: "Personal project",
     stack: ["Docker Compose", "Node.js", "VPS", "SSH", "TCP/IP", "UDP"],
     introduction:
@@ -190,7 +190,7 @@ export const projects: Project[] = [
     takeaway:
       "A service working on my own machine is only the beginning. Making it reachable, keeping its data safe and understanding failures taught me how the pieces fit together.",
     visualNote:
-      "Simplified conceptual infrastructure illustration. Minecraft uses a VPS and SSH tunnel; Palworld is separately hosted with Docker. No private addresses or configuration are shown.",
+      "Minecraft players connect through a VPS and an SSH tunnel. Palworld runs separately in Docker on Windows.",
   },
 ];
 
@@ -213,8 +213,7 @@ export const otherProjects: SupportingProject[] = [
     icon: "bot",
     summary: "Minecraft server status updates in Discord.",
     description: [
-      "I built this Node.js bot alongside my self-hosted Minecraft setup to bring server availability checks into Discord. It checks whether the server is reachable and reports its status in the same place as the game’s conversations, making it easier to keep track of the server without checking it separately.",
-      "It connects two parts of my self-hosting work: running a game server and building a small tool around it. The focus is practical availability reporting, with Discord providing a familiar interface for the result. It’s a smaller companion to the networking and hosting work in my Gaming Server Hosting project.",
+      "I built a Node.js bot to check whether my home Minecraft server is reachable. It reports the result in Discord, so players can check the server in the same place they plan a game.",
     ],
     stack: ["Node.js", "Discord", "Monitoring"],
     href: null,
@@ -226,8 +225,8 @@ export const otherProjects: SupportingProject[] = [
     icon: "tasks",
     summary: "A mobile to-do app with tasks saved between sessions.",
     description: [
-      "A mobile coursework project built with React Native and Expo around a complete task-management flow: adding tasks, marking them as complete and deleting them. Input validation checks new entries, while completion states make it clear which tasks are still outstanding.",
-      "The app uses AsyncStorage to save the task list locally, so it remains available between sessions. This brought together the interface, task state and local persistence in one small application. Rather than stopping at a static screen, the project covers how a user’s actions update the list and how that information is kept for their next visit.",
+      "I built this coursework app with React Native and Expo. Users can add tasks, mark them complete and delete them. The app validates new entries and shows which tasks are still open.",
+      "AsyncStorage saves the list on the device, including which tasks the user has completed.",
     ],
     stack: ["React Native", "Expo", "AsyncStorage"],
     href: null,
@@ -239,8 +238,8 @@ export const otherProjects: SupportingProject[] = [
     icon: "image",
     summary: "Comparing image-classification models in PyTorch.",
     description: [
-      "University coursework using PyTorch to explore image classification on CIFAR-10. I compared convolutional neural networks with different depths, learning rates and regularisation settings to investigate how those choices affect training and classification performance.",
-      "The experiments used separate training, validation and test sets: training data to fit the models, validation data to compare configurations, and test data to evaluate the selected approach. The focus was on comparing model choices through experiments and keeping evaluation separate from training. The source repository contains the coursework implementation for a closer look at the project.",
+      "For this coursework project, I used PyTorch to compare convolutional neural networks on CIFAR-10. I varied the network depth, learning rate and regularisation to see how each affected image classification.",
+      "I used separate datasets for training, comparing models and testing the final model.",
     ],
     stack: ["Python", "PyTorch", "CNNs"],
     href: "https://github.com/ReachGH/CIFAR-10-Image-Classifier",

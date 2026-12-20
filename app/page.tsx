@@ -55,8 +55,8 @@ export default function Home() {
         </div>
       </section>
       <Experience />
-      <Skills />
       <Education />
+      <Skills />
       <Contact />
     </main>
   );
