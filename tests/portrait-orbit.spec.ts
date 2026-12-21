@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { advanceFlight } from "../lib/orbit-physics";
-import { cameraZ, orbitAt } from "../lib/portrait-orbit";
+import { orbitAt } from "../lib/portrait-orbit";
 
-test("fast diagonal throws stay inside the corner and depth bounds", () => {
+test("fast diagonal throws stay inside the hero and return to orbit", () => {
   const walls = { left: -6800, right: 1400, top: -710, bottom: 700 };
   const radius = 90;
   const flight = {
     position: orbitAt(0),
-    velocity: { x: -12500, y: -8000, z: 6500 },
+    velocity: { x: -12500, y: -8000 },
     elapsed: 0,
     freeTime: 3.05,
   };
@@ -21,20 +21,56 @@ test("fast diagonal throws stay inside the corner and depth bounds", () => {
       orbitAt(((frame + 1) * 1000) / 60),
       1 / 60,
     );
-    const { x, y, z } = flight.position;
-    const distance = (centre: number, edge: number, outward: number) =>
-      (outward * (edge - centre - (edge * z) / cameraZ)) /
-      Math.hypot(1, edge / cameraZ);
+    const { x, y } = flight.position;
     expect(
       Math.min(
-        distance(x, walls.left, -1),
-        distance(x, walls.right, 1),
-        distance(y, walls.top, -1),
-        distance(y, walls.bottom, 1),
+        x - walls.left,
+        walls.right - x,
+        y - walls.top,
+        walls.bottom - y,
       ),
     ).toBeGreaterThanOrEqual(radius - 0.001);
   }
   expect(settled).toBe(true);
+});
+
+test("a desktop left-edge bounce reverses horizontally once and keeps moving up", () => {
+  const walls = {
+    left: -1056 / 0.36,
+    right: 384 / 0.36,
+    top: -685,
+    bottom: 714,
+  };
+  const radius = 78.3;
+  const position = {
+    x: walls.left + radius + 90,
+    y: 0,
+  };
+  const flight = {
+    position,
+    velocity: { x: -6000, y: -700 },
+    elapsed: 0,
+    freeTime: 3,
+  };
+  const xs: number[] = [];
+  for (let frame = 0; frame < 18; frame++) {
+    advanceFlight(
+      flight,
+      walls,
+      radius,
+      orbitAt(frame * 8),
+      orbitAt((frame + 1) * 8),
+      0.008,
+    );
+    xs.push(position.x);
+    expect(flight.velocity.y).toBeLessThan(0);
+  }
+  const closest = xs.indexOf(Math.min(...xs));
+  expect(xs[closest]).toBeCloseTo(walls.left + radius);
+  expect(closest).toBeLessThan(3);
+  for (let i = closest + 1; i < xs.length; i++) {
+    expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+  }
 });
 
 test("cancelling a drag restores the orbit and a tap tolerates pointer jitter", async ({
@@ -116,6 +152,54 @@ test("cancelling a drag restores the orbit and a tap tolerates pointer jitter", 
     })
     .toBeGreaterThan(55);
 });
+test("a grab survives a layout change and can be cancelled without a throw", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const stage = page.locator("[data-orbit-stage]");
+  const ball = stage.getByRole("button");
+  await expect(page.locator("[data-orbit-shell]")).toHaveAttribute(
+    "data-orbit-suspended",
+    "false",
+  );
+  const box = (await ball.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(80, 260);
+  await expect(stage).toHaveAttribute("data-toy", "held");
+  await page.setViewportSize({ width: 740, height: 420 });
+  await expect
+    .poll(async () => {
+      const held = (await ball.boundingBox())!;
+      return Math.hypot(
+        held.x + held.width / 2 - 80,
+        held.y + held.height / 2 - 260,
+      );
+    })
+    .toBeLessThan(15);
+  await page.mouse.move(120, 470);
+  const edge = (await ball.boundingBox())!;
+  expect(edge.y + edge.height).toBeCloseTo(420, 0);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(stage).not.toHaveAttribute("data-toy", /.+/);
+  await expect(ball).toHaveCSS("transform", "none");
+  await ball.press("Enter");
+  await expect(stage).toHaveAttribute("data-toy", "flying");
+  const bottom = await ball.evaluate(async (el) => {
+    const start = performance.now();
+    let max = 0;
+    while (performance.now() - start < 1100) {
+      max = Math.max(max, el.getBoundingClientRect().bottom);
+      await new Promise(requestAnimationFrame);
+    }
+    return max;
+  });
+  expect(bottom).toBeLessThanOrEqual(421);
+  await expect(stage).not.toHaveAttribute("data-toy", /.+/, { timeout: 8000 });
+});
+
 test("orbit SVG matches server and browser despite tiny trig differences", async ({
   page,
   request,
@@ -299,27 +383,38 @@ test("keyboard flicks bounce across the hero and respect live motion changes", a
     "data-orbit-suspended",
     "false",
   );
+  // Start on the keyboard-generated click. Waiting for a round trip through
+  // the test runner can miss the short front pass on a busy machine.
+  const recording = await ball.evaluateHandle((button) => {
+    const clicked = new Promise<void>((resolve) => {
+      button.addEventListener("click", () => resolve(), { once: true });
+    });
+    const flight = clicked.then(async () => {
+      const hero = button.closest("section")!.getBoundingClientRect();
+      const xs: number[] = [];
+      const widths: number[] = [];
+      const start = performance.now();
+      while (performance.now() - start < 1400) {
+        const rect = button.getBoundingClientRect();
+        widths.push(rect.width);
+        xs.push((rect.x + rect.width / 2 - hero.left) / hero.width);
+        await new Promise(requestAnimationFrame);
+      }
+      return { xs, widths };
+    });
+    return { flight };
+  });
   await ball.press("Enter");
   await expect(page.locator("[data-orbit-stage]")).toHaveAttribute(
     "data-toy",
     "flying",
   );
   await expect(ball.locator("svg")).toHaveCount(0);
-  // A flick traverses the hero and reverses at a wall before capture begins.
-  const flight = await ball.evaluate(async (button) => {
-    const hero = button.closest("section")!.getBoundingClientRect();
-    const xs: number[] = [];
-    const layers = new Set<string>();
-    const start = performance.now();
-    while (performance.now() - start < 1400) {
-      const rect = button.getBoundingClientRect();
-      layers.add(getComputedStyle(button.parentElement!).zIndex);
-      xs.push((rect.x + rect.width / 2 - hero.left) / hero.width);
-      await new Promise(requestAnimationFrame);
-    }
-    return { xs, layers: [...layers] };
-  });
-  expect(flight.layers).toEqual(expect.arrayContaining(["4", "1"]));
+  const flight = await recording.evaluate(({ flight }) => flight);
+  await recording.dispose();
+  expect(Math.max(...flight.widths) - Math.min(...flight.widths)).toBeLessThan(
+    0.1,
+  );
   expect(Math.min(...flight.xs)).toBeLessThan(0.25);
   expect(
     Math.max(...flight.xs.slice(flight.xs.findIndex((x) => x < 0.25))),
@@ -415,35 +510,9 @@ test("full portrait orbit stays inside the screen and clear of the hero copy", a
     sizes.push(bounds.width);
   }
   expect(Math.max(...positions) - Math.min(...positions)).toBeGreaterThan(0.75);
-  expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(1.9);
-
-  // Depth slows into each turn instead of snapping between linear ramps.
-  for (const turn of [2654, 14420]) {
-    const widths = await page
-      .locator('[data-ui~="portrait-moon"]')
-      .evaluate((moon, time) => {
-        const animation = moon.getAnimations()[0];
-        return [time - 200, time, time + 200].map((sample) => {
-          animation.currentTime = sample;
-          return moon.getBoundingClientRect().width;
-        });
-      }, turn);
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.15);
-  }
-  const loopWidths = await page
-    .locator('[data-ui~="portrait-moon"]')
-    .evaluate((moon) => {
-      const animation = moon.getAnimations()[0];
-      return [23990, 24010].map((time) => {
-        animation.currentTime = time;
-        return moon.getBoundingClientRect().width;
-      });
-    });
-  expect(Math.abs(loopWidths[0] - loopWidths[1])).toBeLessThan(0.15);
+  expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThan(0.1);
 });
-test("near pass is faster and trailing dots follow the same motion", async ({
-  page,
-}) => {
+test("trailing dots follow the same flat orbit", async ({ page }) => {
   await page.emulateMedia({
     reducedMotion: "no-preference",
   });
@@ -479,14 +548,12 @@ test("near pass is faster and trailing dots follow the same motion", async ({
       ) {
         return Math.hypot(a.x - b.x, a.y - b.y);
       }
-      const near = distance(position(moon, 2454), position(moon, 2854));
-      const far = distance(position(moon, 14220), position(moon, 14620));
       const trails = [
         ...stage.querySelectorAll<HTMLElement>(
           '[data-ui~="portrait-moon-trail"]',
         ),
       ];
-      const errors = [6000, 12000, 22000].flatMap((time) =>
+      return [6000, 12000, 22000].flatMap((time) =>
         trails.map((trail, index) =>
           distance(
             position(trail, time),
@@ -494,12 +561,6 @@ test("near pass is faster and trailing dots follow the same motion", async ({
           ),
         ),
       );
-      return {
-        speedRatio: near / far,
-        errors,
-      };
     });
-  expect(result.speedRatio).toBeGreaterThan(1.35);
-  expect(result.speedRatio).toBeLessThan(1.65);
-  for (const error of result.errors) expect(error).toBeLessThan(0.1);
+  for (const error of result) expect(error).toBeLessThan(0.1);
 });

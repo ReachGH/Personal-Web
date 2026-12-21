@@ -12,7 +12,7 @@ export function Hero() {
       data-ui="hero"
     >
       <div className={cn(styles["hero-grid"], "container")}>
-        <div data-ui="hero-copy">
+        <div className={styles["hero-copy"]} data-ui="hero-copy">
           <h1 id="hero-title">
             Hi, I’m{" "}
             <span className={styles["hero-name"]}>

@@ -12,6 +12,11 @@
   padding-block: var(--space-10) var(--space-6);
 }
 
+.hero-copy {
+  /* Keep the text readable when a throw crosses behind it. */
+  z-index: 1;
+}
+
 .hero-portrait {
   width: 100%;
   max-width: 360px;

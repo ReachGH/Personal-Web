@@ -81,13 +81,9 @@
   border-radius: 50%;
 }
 
-.portrait-moon[data-depth="back"] {
-  z-index: 1 !important;
-}
-
-.portrait-moon[data-depth="front"],
+[data-toy="flying"] .portrait-moon,
 [data-toy="held"] .portrait-moon,
-.portrait-moon:has(.ball:focus-visible):not([data-depth]) {
+.portrait-moon:has(.ball:focus-visible) {
   z-index: 4 !important;
 }
 
@@ -102,7 +98,7 @@
 
 [data-toy="flying"] .portrait-moon-trail {
   transform: var(--flight-trail) !important;
-  z-index: var(--trail-depth) !important;
+  z-index: 3 !important;
 }
 
 [data-toy="flying"] .ball::after {

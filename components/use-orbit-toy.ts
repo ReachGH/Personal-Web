@@ -1,18 +1,8 @@
-import { useCallback, useEffect, useRef } from "react";
-import { advanceFlight, launchVelocity } from "@/lib/orbit-physics";
+import { useEffect, useRef } from "react";
+import { advanceFlight } from "@/lib/orbit-physics";
 import type { MonogramSphereScene } from "@/lib/monogram-sphere";
 import { connectHeaderBall } from "./header-ball";
-import {
-  cameraZ,
-  diameterFactor,
-  orbitAt,
-  orbitStyle,
-  period,
-  portraitZ,
-  project,
-  type Point3,
-  type SpherePose,
-} from "@/lib/portrait-orbit";
+import { orbitAt, orbitStyle, period, type Point } from "@/lib/portrait-orbit";
 
 // Pull both ends of each nearby dash towards the grab point, in SVG units.
 // The two halves share a coordinate system even though the portrait splits them.
@@ -49,8 +39,8 @@ function stretchTrack(stage: HTMLElement, x: number, y: number) {
   };
 }
 
-// The browser interpolates the projected hit targets between samples.
-// The same animation clock drives the 3D mesh and the return trajectory.
+// The browser interpolates the orbit between samples. Its animation clock
+// gives the returning ball a moving target.
 const orbitFrames = Array.from({ length: 241 }, (_, i) =>
   orbitStyle((period * i) / 240),
 );
@@ -58,15 +48,14 @@ const orbitFrames = Array.from({ length: 241 }, (_, i) =>
 // Sample the path by distance so the dots stay together at high speeds
 // and trace the actual corners of a bounce.
 function followThrow(dots: HTMLElement[]) {
-  const path: Point3[] = [];
-  return (p: Point3, diameter: number, unit: number) => {
-    const screen = project(p);
-    path.unshift({ x: screen.x * unit, y: screen.y * unit, z: p.z });
+  const path: Point[] = [];
+  return (p: Point, diameter: number, unit: number) => {
+    path.unshift({ x: p.x * unit, y: p.y * unit });
     if (path.length > 32) path.pop();
     let distance = 0;
     let index = 0;
     for (const [i, dot] of dots.entries()) {
-      const gap = (diameter * unit * screen.scale) / 2 + 12 + i * 19;
+      const gap = (diameter * unit) / 2 + 12 + i * 19;
       while (index + 1 < path.length) {
         const a = path[index],
           b = path[index + 1];
@@ -75,12 +64,10 @@ function followThrow(dots: HTMLElement[]) {
           const t = (gap - distance) / length;
           const x = a.x + (b.x - a.x) * t,
             y = a.y + (b.y - a.y) * t;
-          const z = a.z + (b.z - a.z) * t;
           dot.style.setProperty(
             "--flight-trail",
-            `translate(-50%,-50%) translate(${x}px,${y}px) scale(${screen.scale})`,
+            `translate(-50%,-50%) translate(${x}px,${y}px)`,
           );
-          dot.style.setProperty("--trail-depth", z > portraitZ ? "3" : "1");
           break;
         }
         distance += length;
@@ -95,19 +82,7 @@ function followThrow(dots: HTMLElement[]) {
 export function useOrbitToy() {
   const ball = useRef<HTMLButtonElement>(null);
   const sceneRef = useRef<MonogramSphereScene | undefined>(undefined);
-  const clock = useRef<Animation | null>(null);
-  const pose = useRef<SpherePose>({
-    position: orbitAt(0),
-    diameter: 156,
-    roll: { x: 0, y: 0 },
-  });
-  const playing = useRef(false);
-  const readPose = useCallback(() => {
-    if (!playing.current) {
-      pose.current.position = orbitAt(Number(clock.current?.currentTime ?? 0));
-    }
-    return pose.current;
-  }, []);
+  const roll = useRef<Point>({ x: 0, y: 0 });
 
   useEffect(() => {
     const button = ball.current!;
@@ -115,6 +90,7 @@ export function useOrbitToy() {
     const stage = button.closest<HTMLElement>("[data-orbit-stage]")!;
     const shell = stage.closest<HTMLElement>("[data-orbit-shell]")!;
     const hero = stage.closest("section")!;
+    const header = document.querySelector('[data-ui~="header-surface"]');
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const targets = [
       anchor,
@@ -131,16 +107,19 @@ export function useOrbitToy() {
       lastMove = 0;
     let pressX = 0,
       pressY = 0;
+    let pointerX = 0,
+      pointerY = 0;
     let vx = 0,
       vy = 0;
     let dragged = false;
     let trail = followThrow(targets.slice(1));
-    const current = pose.current;
-    const target = () => orbitAt(Number(clock.current?.currentTime ?? 0));
+    let position: Point | undefined;
+    let diameter = 0;
+    const target = () => orbitAt(Number(animations[0]?.currentTime ?? 0));
     const pixels = () => stage.getBoundingClientRect().width / 1000;
 
     function measure() {
-      current.diameter = (anchor.offsetWidth * diameterFactor) / pixels();
+      diameter = anchor.getBoundingClientRect().width / pixels();
     }
     measure();
     const resize = new ResizeObserver(measure);
@@ -150,7 +129,6 @@ export function useOrbitToy() {
       if (motion.matches) {
         for (const animation of animations) animation.cancel();
         animations = [];
-        clock.current = null;
         return;
       }
       if (!animations.length) {
@@ -161,7 +139,6 @@ export function useOrbitToy() {
             delay: [0, 720 - period, 1200 - period][i],
           }),
         );
-        clock.current = animations[0];
       }
       for (const animation of animations) {
         if (pointer !== undefined || shell.dataset.orbitSuspended === "true")
@@ -184,49 +161,52 @@ export function useOrbitToy() {
       stretch?.(0, 0);
       stretch = undefined;
       delete stage.dataset.toy;
-      delete anchor.dataset.depth;
       button.style.removeProperty("transform");
       vx = vy = 0;
-      current.roll = { x: 0, y: 0 };
-      playing.current = false;
+      roll.current = { x: 0, y: 0 };
+      position = undefined;
     }
 
-    function arena() {
+    function arena(returning = false) {
       const bounds = hero.getBoundingClientRect();
       const rect = stage.getBoundingClientRect();
       const unit = rect.width / 1000;
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height * 0.48;
+      // Keep play in view on short screens. Once the orbit takes over,
+      // allow its normal path to cross the fold without trapping the ball.
+      const top = returning
+        ? bounds.top
+        : Math.max(bounds.top, header?.getBoundingClientRect().bottom ?? 0);
+      const bottom = returning
+        ? bounds.bottom
+        : Math.min(bounds.bottom, window.innerHeight);
       const walls = {
         left: (bounds.left - cx) / unit,
         right: (bounds.right - cx) / unit,
-        top: (bounds.top - cy) / unit,
-        bottom: (bounds.bottom - cy) / unit,
+        top: (top - cy) / unit,
+        bottom: (bottom - cy) / unit,
       };
       return { walls, cx, cy, unit };
     }
 
-    function place(p: Point3, home: Point3, unit: number) {
-      current.position = p;
-      current.roll.x = (home.y - p.y) / current.diameter;
-      current.roll.y = (p.x - home.x) / current.diameter;
-      const base = project(home);
-      const screen = project(p);
-      const dx = (screen.x - base.x) * unit;
-      const dy = (screen.y - base.y) * unit;
-      const scale = base.scale * diameterFactor;
-      button.style.transform = `translate(${dx / scale}px, ${dy / scale}px) scale(${screen.scale / base.scale})`;
-      anchor.dataset.depth = p.z >= portraitZ ? "front" : "back";
+    function place(p: Point, home: Point, unit: number) {
+      position = p;
+      roll.current.x = (p.y - home.y) / diameter;
+      roll.current.y = (p.x - home.x) / diameter;
+      const dx = (p.x - home.x) * unit;
+      const dy = (p.y - home.y) * unit;
+      button.style.transform = `translate(${dx}px, ${dy}px)`;
       if (pointer !== undefined) stretch?.(dx, dy);
     }
 
     function launch(flick: boolean) {
       cancelAnimationFrame(frame);
-      const p = readPose().position;
-      if (!playing.current || stage.dataset.toy === "held") {
+      const p = position ?? target();
+      if (!position || stage.dataset.toy === "held") {
         trail = followThrow(targets.slice(1));
       }
-      playing.current = true;
+      position = p;
       stage.dataset.toy = "flying";
       const { walls, unit } = arena();
       const speed = Math.min(
@@ -234,27 +214,14 @@ export function useOrbitToy() {
         Math.max(880, (walls.right - walls.left) * unit * 1.35),
       );
       let home = target();
-      const start = project(p);
-      const base = project(home);
-      const pullX = (start.x - base.x) * unit;
-      const pullY = (start.y - base.y) * unit;
-      const near = p.z > portraitZ;
-      let velocity: Point3;
+      const pullX = (p.x - home.x) * unit;
+      const pullY = (p.y - home.y) * unit;
+      let velocity: Point;
       let strength = 1;
       if (flick) {
-        // A tap on the far pass needs more forward momentum and less
-        // sideways speed to clear the portrait before reaching a wall.
         velocity = {
-          x:
-            ((start.x < (walls.left + walls.right) / 2 ? 1 : -1) *
-              speed *
-              (near ? 1.32 : 0.6)) /
-            unit,
-          y:
-            ((start.y < (walls.top + walls.bottom) / 2 ? 1 : -1) *
-              (near ? 1100 : 500)) /
-            unit,
-          z: (near ? -1 : 1) * cameraZ * 1.2,
+          x: ((p.x < (walls.left + walls.right) / 2 ? 1 : -1) * speed) / unit,
+          y: ((p.y < (walls.top + walls.bottom) / 2 ? 1 : -1) * 700) / unit,
         };
       } else {
         if (vx === 0 && vy === 0) {
@@ -269,14 +236,7 @@ export function useOrbitToy() {
         const magnitude = Math.hypot(vx, vy);
         const limit = Math.min(1, (speed * 1.65) / Math.max(1, magnitude));
         strength = Math.min(1, magnitude / speed);
-        const direction = Math.abs(vy) < 100 ? (near ? -1 : 1) : Math.sign(vy);
-        const depthSpeed = direction * cameraZ * strength * 1.05;
-        velocity = launchVelocity(
-          p,
-          (vx * limit) / unit,
-          (vy * limit) / unit,
-          depthSpeed,
-        );
+        velocity = { x: (vx * limit) / unit, y: (vy * limit) / unit };
       }
       const flight = {
         position: p,
@@ -285,24 +245,24 @@ export function useOrbitToy() {
         freeTime: 0.4 + strength * (flick ? 1.9 : 2.65),
       };
       let previous = performance.now();
-      trail(p, current.diameter, unit);
+      trail(p, diameter, unit);
       function step(now: number) {
         if (shell.dataset.orbitSuspended === "true") return reset();
         const dt = Math.max(0, Math.min(0.08, (now - previous) / 1000));
         previous = now;
         const next = target();
-        const bounds = arena();
+        const bounds = arena(flight.elapsed >= flight.freeTime + 0.6);
         const settled = advanceFlight(
           flight,
           bounds.walls,
-          current.diameter / 2,
+          diameter / 2,
           home,
           next,
           dt,
         );
         home = next;
         place(p, home, bounds.unit);
-        trail(p, current.diameter, bounds.unit);
+        trail(p, diameter, bounds.unit);
         if (stretch) {
           const remaining = Math.max(0, 1 - flight.elapsed / 0.24) ** 3;
           stretch(pullX * remaining, pullY * remaining);
@@ -327,8 +287,7 @@ export function useOrbitToy() {
       pointer = event.pointerId;
       button.setPointerCapture(pointer);
       syncClock();
-      readPose();
-      playing.current = true;
+      position ??= target();
       stage.dataset.toy = "held";
       const rect = anchor.getBoundingClientRect();
       const cx = rect.left + rect.width / 2,
@@ -336,8 +295,8 @@ export function useOrbitToy() {
       const hit = button.getBoundingClientRect();
       grabX = event.clientX - hit.left - hit.width / 2;
       grabY = event.clientY - hit.top - hit.height / 2;
-      pressX = event.clientX;
-      pressY = event.clientY;
+      pointerX = pressX = event.clientX;
+      pointerY = pressY = event.clientY;
       stretch?.(0, 0);
       stretch = stretchTrack(stage, cx, cy);
       stretch(event.clientX - grabX - cx, event.clientY - grabY - cy);
@@ -346,41 +305,60 @@ export function useOrbitToy() {
       lastMove = event.timeStamp;
     }
 
-    function move(event: PointerEvent) {
-      if (event.pointerId !== pointer) return;
-      // Give touch and mouse presses a small dead zone so a tap can flick
-      // even when the finger shifts slightly before release.
-      if (
-        !dragged &&
-        Math.hypot(event.clientX - pressX, event.clientY - pressY) < 4
-      )
-        return;
-      dragged = true;
+    function placeHeld() {
       const { cx, cy, walls, unit } = arena();
-      const old = current.position;
-      const scale = project(old).scale;
-      const radius = (current.diameter * scale) / 2;
-      const x = (event.clientX - grabX - cx) / unit;
-      const y = (event.clientY - grabY - cy) / unit;
+      const old = position ?? target();
+      const radius = diameter / 2;
+      const x = (pointerX - grabX - cx) / unit;
+      const y = (pointerY - grabY - cy) / unit;
       const p = {
-        x:
-          Math.max(walls.left + radius, Math.min(walls.right - radius, x)) /
-          scale,
-        y:
-          Math.max(walls.top + radius, Math.min(walls.bottom - radius, y)) /
-          scale,
-        z: old.z,
+        x: Math.max(walls.left + radius, Math.min(walls.right - radius, x)),
+        y: Math.max(walls.top + radius, Math.min(walls.bottom - radius, y)),
       };
       place(p, target(), unit);
-      const dt = Math.max(4, event.timeStamp - lastMove) / 1000;
+      return {
+        dx: (p.x - old.x) * unit,
+        dy: (p.y - old.y) * unit,
+      };
+    }
+
+    function resizeHold() {
+      if (pointer === undefined) return;
+      measure();
+      stretch?.(0, 0);
+      const rect = anchor.getBoundingClientRect();
+      stretch = stretchTrack(
+        stage,
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      placeHeld();
+      vx = vy = 0;
+    }
+
+    function move(event: PointerEvent) {
+      if (event.pointerId !== pointer) return;
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      // Give touch and mouse presses a small dead zone so a tap can flick
+      // even when the finger shifts slightly before release.
+      if (!dragged && Math.hypot(pointerX - pressX, pointerY - pressY) < 4)
+        return;
+      dragged = true;
+      const { dx, dy } = placeHeld();
+      // A flick after a stationary hold starts a fresh velocity sample.
+      const elapsed = event.timeStamp - lastMove;
+      if (elapsed > 90) vx = vy = 0;
+      const dt = Math.max(4, Math.min(50, elapsed)) / 1000;
       const weight = 1 - Math.exp(-dt / 0.03);
-      vx += weight * (((p.x - old.x) * scale * unit) / dt - vx);
-      vy += weight * (((p.y - old.y) * scale * unit) / dt - vy);
+      vx += weight * (dx / dt - vx);
+      vy += weight * (dy / dt - vy);
       lastMove = event.timeStamp;
     }
 
     function up(event: PointerEvent) {
       if (event.pointerId !== pointer) return;
+      if (event.clientX !== pointerX || event.clientY !== pointerY) move(event);
       pointer = undefined;
       syncClock();
       if (event.timeStamp - lastMove > 90) vx = vy = 0;
@@ -388,6 +366,10 @@ export function useOrbitToy() {
     }
     function cancelDrag(event: PointerEvent) {
       if (event.pointerId !== pointer) return;
+      cancelHold();
+    }
+    function cancelHold() {
+      if (pointer === undefined) return;
       reset();
       syncClock();
     }
@@ -395,7 +377,7 @@ export function useOrbitToy() {
       if (event.detail === 0 && pointer === undefined) launch(true);
     }
     function syncMotion() {
-      if (stage.dataset.toy === "header") return;
+      if (stage.dataset.toy === "header" && !motion.matches) return;
       button.disabled = motion.matches;
       if (button.disabled || document.hidden) reset();
       syncClock();
@@ -421,6 +403,15 @@ export function useOrbitToy() {
     button.addEventListener("pointercancel", cancelDrag, { signal });
     button.addEventListener("lostpointercapture", cancelDrag, { signal });
     button.addEventListener("click", click, { signal });
+    window.addEventListener("resize", resizeHold, { signal });
+    window.addEventListener("blur", cancelHold, { signal });
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") cancelHold();
+      },
+      { signal },
+    );
     motion.addEventListener("change", syncMotion, { signal });
     document.addEventListener("visibilitychange", syncMotion, { signal });
     return () => {
@@ -429,10 +420,9 @@ export function useOrbitToy() {
       visibility.disconnect();
       resize.disconnect();
       for (const animation of animations) animation.cancel();
-      clock.current = null;
       reset();
     };
-  }, [readPose]);
+  }, []);
 
-  return { ball, readPose, sceneRef };
+  return { ball, roll, sceneRef };
 }

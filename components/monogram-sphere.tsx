@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import type { SpherePose } from "@/lib/portrait-orbit";
+import type { Point } from "@/lib/portrait-orbit";
 import type { MonogramSphereScene } from "@/lib/monogram-sphere";
 import styles from "./monogram-sphere.module.css";
 
 export function MonogramSphere({
-  readPose,
+  roll,
   sceneRef,
 }: {
-  readPose: () => SpherePose;
+  roll: RefObject<Point>;
   sceneRef: RefObject<MonogramSphereScene | undefined>;
 }) {
   const hostRef = useRef<HTMLSpanElement>(null);
@@ -26,7 +26,11 @@ export function MonogramSphere({
     let loading = false;
     let idle: number | undefined;
     let timer: number | undefined;
-    const shouldRun = () => inView && !document.hidden && !motion.matches;
+    const shouldRun = () =>
+      inView &&
+      !document.hidden &&
+      !motion.matches &&
+      !stage.matches('[data-toy="header"]');
     function fail() {
       failed = true;
       scene?.dispose();
@@ -46,7 +50,7 @@ export function MonogramSphere({
           document.fonts.ready,
         ]);
         if (cancelled || !shouldRun()) return;
-        scene = module.createMonogramSphere(host!, fail, readPose);
+        scene = module.createMonogramSphere(host!, fail, () => roll.current);
         sceneRef.current = scene;
         host!.dataset.sphereState = "ready";
         scene.setActive(shouldRun());
@@ -57,7 +61,9 @@ export function MonogramSphere({
       }
     }
     function refresh() {
-      shell.dataset.orbitSuspended = String(!inView || document.hidden);
+      const suspended = String(!inView || document.hidden);
+      if (shell.dataset.orbitSuspended !== suspended)
+        shell.dataset.orbitSuspended = suspended;
       const running = shouldRun();
       scene?.setActive(running);
       if (!running) {
@@ -85,11 +91,16 @@ export function MonogramSphere({
       refresh();
     });
     observer.observe(stage);
+    // The navbar animates a snapshot. Keep the return target's clock alive
+    // while the portrait is visible, but stop drawing the hidden WebGL mesh.
+    const handoff = new MutationObserver(refresh);
+    handoff.observe(stage, { attributes: true, attributeFilter: ["data-toy"] });
     document.addEventListener("visibilitychange", refresh);
     motion.addEventListener("change", refresh);
     return () => {
       cancelled = true;
       observer.disconnect();
+      handoff.disconnect();
       document.removeEventListener("visibilitychange", refresh);
       motion.removeEventListener("change", refresh);
       if (idle !== undefined) window.cancelIdleCallback(idle);
@@ -97,7 +108,7 @@ export function MonogramSphere({
       scene?.dispose();
       sceneRef.current = undefined;
     };
-  }, [readPose, sceneRef]);
+  }, [roll, sceneRef]);
   return (
     <span
       ref={hostRef}

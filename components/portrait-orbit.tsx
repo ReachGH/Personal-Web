@@ -1,41 +1,30 @@
 "use client";
 
 import type { ReactNode } from "react";
-import {
-  orbitPoint,
-  orbitStyle,
-  portraitZ,
-  project,
-} from "@/lib/portrait-orbit";
+import { isFrontArc, orbitPoint, orbitStyle } from "@/lib/portrait-orbit";
 import { MonogramSphere } from "@/components/monogram-sphere";
 import { useOrbitToy } from "./use-orbit-toy";
 
 import styles from "./portrait-orbit.module.css";
 import { cn } from "@/lib/classnames";
 
-// Sample the same ellipse as the moon. Size and opacity follow its depth,
-// including the joins between the front and back halves.
+// Sample the same ellipse as the moon.
 const orbitDashes = Array.from({ length: 96 }, (_, index) => {
   const angle = (index / 96) * Math.PI * 2;
   const point = orbitPoint(angle);
-  const depth = Math.sin(angle);
-  const screen = project(point);
-  const x = 500 + screen.x;
-  const y = 576 + screen.y;
-  const next = project(orbitPoint(angle + 0.001));
-  const tangentX = next.x - screen.x;
-  const tangentY = next.y - screen.y;
-  const halfLength = 7 + 2 * depth;
-  const factor = halfLength / Math.hypot(tangentX, tangentY);
+  const x = 500 + point.x;
+  const y = 576 + point.y;
+  const next = orbitPoint(angle + 0.001);
+  const tangentX = next.x - point.x;
+  const tangentY = next.y - point.y;
+  const factor = 7 / Math.hypot(tangentX, tangentY);
   const dx = tangentX * factor;
   const dy = tangentY * factor;
   // Trigonometric results can differ in their last bits between Node and the
   // browser. Serialize to fixed precision so SVG attributes hydrate identically.
   return {
     path: `M ${(x - dx).toFixed(3)} ${(y - dy).toFixed(3)} L ${(x + dx).toFixed(3)} ${(y + dy).toFixed(3)}`,
-    width: (2.8 + 0.8 * depth).toFixed(3),
-    opacity: (0.28 + 0.12 * depth).toFixed(3),
-    front: point.z >= portraitZ,
+    front: isFrontArc(angle),
   };
 });
 
@@ -52,12 +41,7 @@ function OrbitTrack({ front = false }: { front?: boolean }) {
     >
       {orbitDashes.map((dash, index) =>
         dash.front === front ? (
-          <path
-            key={index}
-            d={dash.path}
-            strokeWidth={dash.width}
-            opacity={dash.opacity}
-          />
+          <path key={index} d={dash.path} strokeWidth={2.8} opacity={0.28} />
         ) : null,
       )}
     </svg>
@@ -65,7 +49,7 @@ function OrbitTrack({ front = false }: { front?: boolean }) {
 }
 
 export function PortraitOrbit({ children }: { children: ReactNode }) {
-  const { ball, readPose, sceneRef } = useOrbitToy();
+  const { ball, roll, sceneRef } = useOrbitToy();
   return (
     <div
       className={styles["portrait-orbit-shell"]}
@@ -91,7 +75,7 @@ export function PortraitOrbit({ children }: { children: ReactNode }) {
             aria-label="Flick the orbiting monogram"
             title="Drag to throw or tap to flick"
           >
-            <MonogramSphere readPose={readPose} sceneRef={sceneRef} />
+            <MonogramSphere roll={roll} sceneRef={sceneRef} />
           </button>
         </span>
         <span

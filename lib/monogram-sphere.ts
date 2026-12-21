@@ -4,19 +4,19 @@ import {
   DirectionalLight,
   Mesh,
   MeshLambertMaterial,
-  PerspectiveCamera,
+  OrthographicCamera,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
   WebGLRenderer,
 } from "three";
 
-import { cameraZ, project, type SpherePose } from "./portrait-orbit";
+import type { Point } from "./portrait-orbit";
 
 export function createMonogramSphere(
   host: HTMLElement,
   onContextLost: () => void,
-  readPose: () => SpherePose,
+  readRoll: () => Point,
 ) {
   const textureCanvas = document.createElement("canvas");
   textureCanvas.width = 512;
@@ -38,10 +38,8 @@ export function createMonogramSphere(
   canvas.dataset.maxFps = "30";
   renderer.setClearColor(0x000000, 0);
   const scene = new Scene();
-  // One world unit projects to one screen unit at z=0.
-  const fov = (360 / Math.PI) * Math.atan(600 / cameraZ);
-  const camera = new PerspectiveCamera(fov, 1, 1, cameraZ * 2);
-  camera.position.z = cameraZ;
+  const camera = new OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 4);
+  camera.position.z = 2;
 
   const texture = new CanvasTexture(textureCanvas);
   texture.colorSpace = SRGBColorSpace;
@@ -50,6 +48,7 @@ export function createMonogramSphere(
   // Lambert shading adds form without reflective highlights or shadow maps.
   const material = new MeshLambertMaterial({ map: texture });
   const sphere = new Mesh(geometry, material);
+  sphere.scale.setScalar(0.45);
   scene.add(sphere);
   // Compensate for Lambert's 1/PI response: roughly 94–104% base colour.
   scene.add(new AmbientLight(0xffffff, Math.PI * 0.94));
@@ -66,27 +65,17 @@ export function createMonogramSphere(
   const fullTurn = Math.PI * 2;
   const spinDuration = 10000;
   let spinPhase = 0;
+  let headerCanvas: HTMLCanvasElement | undefined;
 
   function render(frontFacing = false) {
     if (disposed) return;
-    const pose = readPose();
-    const position = frontFacing ? { x: 0, y: 0, z: 0 } : pose.position;
-    const { diameter, roll } = pose;
-    sphere.position.set(position.x, -position.y, position.z);
-    sphere.scale.setScalar(diameter * 0.45);
+    const roll = readRoll();
     sphere.rotation.set(
       frontFacing ? 0 : roll.x,
       frontFacing ? 0 : spinPhase - 0.38 * Math.sin(2 * spinPhase) + roll.y,
       frontFacing ? 0 : -0.08,
     );
 
-    // Render a fixed-size crop of the camera frustum centred on the mesh.
-    // Cancel the hit target's CSS scale so only the camera magnifies the ball.
-    const { x, y, scale } = project(position);
-    const side = diameter * 2.25;
-    const origin = (1200 - side) / 2;
-    camera.setViewOffset(1200, 1200, origin + x, origin + y, side, side);
-    if (!frontFacing) canvas.style.transform = `scale(${2.25 / scale})`;
     renderer.render(scene, camera);
   }
 
@@ -109,7 +98,8 @@ export function createMonogramSphere(
       context!.fillText(".", left + letterWidth, 133);
     }
     texture.needsUpdate = true;
-    render();
+    if (headerCanvas) snapshot(headerCanvas);
+    else render();
   }
 
   function resize() {
@@ -142,6 +132,8 @@ export function createMonogramSphere(
     active = next;
     canvas.dataset.renderState = next ? "running" : "idle";
     if (next) {
+      headerCanvas = undefined;
+      render();
       lastFrame = lastDraw = performance.now();
       frame = requestAnimationFrame(animate);
     } else {
@@ -164,20 +156,21 @@ export function createMonogramSphere(
   canvas.dataset.triangles = String(renderer.info.render.triangles);
   canvas.dataset.renderState = "idle";
 
+  function snapshot(destination: HTMLCanvasElement) {
+    // Copy a centred, upright view while the drawing buffer is valid.
+    // The header moves this frame without needing its own renderer.
+    const ctx = destination.getContext("2d");
+    if (!ctx || disposed) return false;
+    headerCanvas = destination;
+    render(true);
+    destination.width = destination.height = 128;
+    ctx.drawImage(canvas, 0, 0, 128, 128);
+    return true;
+  }
+
   return {
     setActive,
-    snapshot(destination: HTMLCanvasElement) {
-      // Copy a centred, upright view while the drawing buffer is valid.
-      // The header moves this frame without needing its own renderer.
-      const ctx = destination.getContext("2d");
-      if (!ctx || disposed) return false;
-      render(true);
-      const side = canvas.width / 2.25;
-      const inset = (canvas.width - side) / 2;
-      destination.width = destination.height = 128;
-      ctx.drawImage(canvas, inset, inset, side, side, 0, 0, 128, 128);
-      return true;
-    },
+    snapshot,
     dispose() {
       if (disposed) return;
       setActive(false);
